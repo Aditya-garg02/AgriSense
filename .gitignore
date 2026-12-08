@@ -18,3 +18,16 @@ Thumbs.db
 
 # Large trained model
 models/yield_model.pkl
+
+# Downloaded data and local build caches
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*.part
+data/processed/power.sqlite3-*
+data/processed/apy.parquet
+data/processed/district_alias_matches.csv
+models/agrisense/*.part
+frontend/node_modules/
+frontend/dist/
+.pytest_cache/
+.tmp/

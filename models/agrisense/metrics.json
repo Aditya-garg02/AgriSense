@@ -1,0 +1,363 @@
+{
+  "model_id": "20261208T113453612072Z",
+  "data": {
+    "APY": {
+      "DES": {
+        "raw": 455359,
+        "unsupported_crop_season_or_year": 181966,
+        "unrecognized_units": 0,
+        "unmatched_district": 209,
+        "production_recovered_from_reported_yield": 0,
+        "nonpositive_or_missing_area_or_production": 3970,
+        "conflicting_key_rows": 0,
+        "usable_before_source_merge": 269214
+      },
+      "UPAg": {
+        "raw": 156189,
+        "unsupported_crop_season_or_year": 16389,
+        "unmatched_district": 113,
+        "production_recovered_from_reported_yield": 0,
+        "nonpositive_or_missing_area_or_production": 1298,
+        "unit_consistency_failures": 7,
+        "conflicting_key_rows": 0,
+        "usable_before_source_merge": 138382
+      },
+      "merged_rows": 305950,
+      "merged_sources": {
+        "DES": 269214,
+        "UPAg": 36736
+      },
+      "first_year": 1997,
+      "last_year": 2024,
+      "crop_count": 28,
+      "districts_with_apy": 749,
+      "log_iqr_outliers_removed": 2325
+    },
+    "locations": {
+      "districts": 776,
+      "with_centroid": 735
+    },
+    "soil": {
+      "cycle_rows": 1864,
+      "districts": 698,
+      "districts_with_texture": 735
+    },
+    "irrigation": {
+      "district_season_year_rows": 8294
+    },
+    "ecocrop": {
+      "mapped_crops": 29
+    },
+    "climate": {
+      "cached_grid_cells": 584,
+      "district_year_seasons_with_temperature": 53833,
+      "district_year_seasons": 54080
+    }
+  },
+  "recommendation": {
+    "model_top_1": 0.7090638930163448,
+    "model_top_3": 0.9426448736998514,
+    "top_1": 0.6315007429420505,
+    "top_3": 0.8139673105497771,
+    "no_candidates": 22,
+    "test_samples": 3365,
+    "train_districts": 598,
+    "test_districts": 150,
+    "classes": 28,
+    "train_groups": 12928
+  },
+  "yield": {
+    "selected_model": "LightGBM",
+    "candidates": {
+      "Ridge": {
+        "validation_mae": 1.6577230842458086,
+        "parameters": {
+          "alpha": 1.025350969016849
+        }
+      },
+      "RandomForest": {
+        "validation_mae": 0.9915464338665804,
+        "parameters": {
+          "n_estimators": 80,
+          "max_depth": 20,
+          "min_samples_leaf": 15,
+          "max_features": 0.8595304694689628
+        }
+      },
+      "LightGBM": {
+        "validation_mae": 0.9469102005830072,
+        "parameters": {
+          "n_estimators": 460,
+          "num_leaves": 39,
+          "min_child_samples": 31,
+          "learning_rate": 0.05386877508966018
+        }
+      },
+      "CatBoost": {
+        "validation_mae": 0.959955786122956,
+        "parameters": {
+          "iterations": 260,
+          "depth": 7,
+          "learning_rate": 0.10328177417432104,
+          "l2_leaf_reg": 7.986584841970366
+        }
+      }
+    },
+    "trials_per_candidate": 4,
+    "tuning_year": 2019,
+    "training_years": [
+      1997,
+      2019
+    ],
+    "calibration_years": [
+      2020,
+      2021
+    ],
+    "test_years": [
+      2022,
+      2023,
+      2024
+    ],
+    "train_rows": 237899,
+    "calibration_rows": 27226,
+    "overall": {
+      "r2": 0.8838201032042848,
+      "mae": 0.9797210413255022,
+      "rmse": 5.318627006693197,
+      "mape_pct": 26.88530109739602,
+      "rows": 38500,
+      "interval_coverage": 0.8960519480519481
+    },
+    "per_crop": {
+      "bajra": {
+        "r2": 0.6247495697719551,
+        "mae": 0.3361554089949351,
+        "rmse": 0.5124510954816506,
+        "mape_pct": 25.83018959993006,
+        "rows": 1343,
+        "interval_coverage": 0.9061801935964259
+      },
+      "barley": {
+        "r2": 0.729754474876369,
+        "mae": 0.3752332877009591,
+        "rmse": 0.5158483821656936,
+        "mape_pct": 17.748575715018593,
+        "rows": 752,
+        "interval_coverage": 0.8696808510638298
+      },
+      "castor": {
+        "r2": 0.7258160803146188,
+        "mae": 0.23002501772560008,
+        "rmse": 0.3710831631255158,
+        "mape_pct": 50.0494122381158,
+        "rows": 627,
+        "interval_coverage": 0.9505582137161085
+      },
+      "cotton": {
+        "r2": 0.26600650861702035,
+        "mae": 0.12313437810280457,
+        "rmse": 0.16819645500650746,
+        "mape_pct": 45.83388911808836,
+        "rows": 1097,
+        "interval_coverage": 0.9571558796718322
+      },
+      "gram": {
+        "r2": 0.49096289624823575,
+        "mae": 0.19397623087342367,
+        "rmse": 0.28431664250175914,
+        "mape_pct": 16.67223759623949,
+        "rows": 1543,
+        "interval_coverage": 0.9176928062216462
+      },
+      "groundnut": {
+        "r2": 0.45251956324207554,
+        "mae": 0.4424822184962233,
+        "rmse": 0.6366303721787969,
+        "mape_pct": 26.17232546296327,
+        "rows": 2228,
+        "interval_coverage": 0.8568222621184919
+      },
+      "guar": {
+        "r2": 0.32262780828964766,
+        "mae": 0.12551015771475343,
+        "rmse": 0.19552400039110512,
+        "mape_pct": 16.94323334738827,
+        "rows": 261,
+        "interval_coverage": 0.8735632183908046
+      },
+      "jowar": {
+        "r2": 0.25236653205629844,
+        "mae": 0.44018806253211956,
+        "rmse": 0.7658483771153195,
+        "mape_pct": 38.46923154321174,
+        "rows": 1621,
+        "interval_coverage": 0.8852560148056755
+      },
+      "jute": {
+        "r2": 0.21810270804677812,
+        "mae": 0.44578467983275893,
+        "rmse": 0.6602024919355912,
+        "mape_pct": 20.163774834494774,
+        "rows": 244,
+        "interval_coverage": 0.9262295081967213
+      },
+      "lentil": {
+        "r2": 0.32810419811379277,
+        "mae": 0.16602203855583492,
+        "rmse": 0.2715982757587399,
+        "mape_pct": 17.87813087599831,
+        "rows": 1016,
+        "interval_coverage": 0.9173228346456693
+      },
+      "linseed": {
+        "r2": 0.4210447223219169,
+        "mae": 0.13769636622495593,
+        "rmse": 0.27462981791909297,
+        "mape_pct": 20.78740057060778,
+        "rows": 820,
+        "interval_coverage": 0.9121951219512195
+      },
+      "maize": {
+        "r2": 0.48741075323937855,
+        "mae": 0.8569876415367823,
+        "rmse": 1.3352525469362264,
+        "mape_pct": 26.071518418009255,
+        "rows": 3882,
+        "interval_coverage": 0.8529108706852138
+      },
+      "mesta": {
+        "r2": 0.3492972134417449,
+        "mae": 0.4808826741484167,
+        "rmse": 0.6490982997680543,
+        "mape_pct": 43.28000845663189,
+        "rows": 299,
+        "interval_coverage": 0.8795986622073578
+      },
+      "moong": {
+        "r2": 0.2911341923190993,
+        "mae": 0.1863961847056442,
+        "rmse": 0.29247870115984453,
+        "mape_pct": 34.083191936105166,
+        "rows": 3030,
+        "interval_coverage": 0.8897689768976897
+      },
+      "mustard": {
+        "r2": 0.6835128689832863,
+        "mae": 0.1904445127997946,
+        "rmse": 0.2781706953505547,
+        "mape_pct": 20.8085364505794,
+        "rows": 1605,
+        "interval_coverage": 0.8629283489096573
+      },
+      "niger": {
+        "r2": -0.0381919703176834,
+        "mae": 0.10757884446757311,
+        "rmse": 0.16587652175125017,
+        "mape_pct": 40.254126656288456,
+        "rows": 362,
+        "interval_coverage": 0.8535911602209945
+      },
+      "onion": {
+        "r2": 0.6905170620274548,
+        "mae": 2.5874926181019062,
+        "rmse": 3.937746322370598,
+        "mape_pct": 21.848196009572398,
+        "rows": 523,
+        "interval_coverage": 0.8833652007648184
+      },
+      "potato": {
+        "r2": 0.7126664913534491,
+        "mae": 3.454076841780825,
+        "rmse": 5.454051461823548,
+        "mape_pct": 29.642851570054418,
+        "rows": 440,
+        "interval_coverage": 0.9022727272727272
+      },
+      "ragi": {
+        "r2": 0.7878516297579483,
+        "mae": 0.29458046163810286,
+        "rmse": 0.4476572313922476,
+        "mape_pct": 30.737430382674503,
+        "rows": 931,
+        "interval_coverage": 0.8668098818474759
+      },
+      "rice": {
+        "r2": 0.5426554725204633,
+        "mae": 0.45152414474048896,
+        "rmse": 0.5913279537385664,
+        "mape_pct": 19.307090067187342,
+        "rows": 3410,
+        "interval_coverage": 0.8879765395894428
+      },
+      "safflower": {
+        "r2": 0.5622495086175691,
+        "mae": 0.14654135772440657,
+        "rmse": 0.18758717150409246,
+        "mape_pct": 23.41535451952318,
+        "rows": 260,
+        "interval_coverage": 0.9769230769230769
+      },
+      "sesamum": {
+        "r2": 0.5028601696895665,
+        "mae": 0.13242242132054977,
+        "rmse": 0.18877116664575583,
+        "mape_pct": 33.964837008762835,
+        "rows": 2313,
+        "interval_coverage": 0.920881971465629
+      },
+      "soybean": {
+        "r2": 0.32587523961519305,
+        "mae": 0.2513974175158112,
+        "rmse": 0.3532295136484588,
+        "mape_pct": 22.914681497755417,
+        "rows": 1000,
+        "interval_coverage": 0.947
+      },
+      "sugarcane": {
+        "r2": 0.4277416176304276,
+        "mae": 12.788639219167788,
+        "rmse": 24.2180425046968,
+        "mape_pct": 29.472960286057653,
+        "rows": 1799,
+        "interval_coverage": 0.9299610894941635
+      },
+      "sunflower": {
+        "r2": 0.5267867640516901,
+        "mae": 0.24295884411156024,
+        "rmse": 0.3306788980425838,
+        "mape_pct": 30.515570802693098,
+        "rows": 1004,
+        "interval_coverage": 0.9492031872509961
+      },
+      "tur": {
+        "r2": 0.44353457313496647,
+        "mae": 0.20748832990707755,
+        "rmse": 0.3179070268741494,
+        "mape_pct": 25.439160818323565,
+        "rows": 1612,
+        "interval_coverage": 0.9001240694789082
+      },
+      "urad": {
+        "r2": 0.39641880151815423,
+        "mae": 0.17284825329438822,
+        "rmse": 0.2512181860558601,
+        "mape_pct": 26.355890757914175,
+        "rows": 2847,
+        "interval_coverage": 0.8830347734457323
+      },
+      "wheat": {
+        "r2": 0.8258483782233592,
+        "mae": 0.333812797309032,
+        "rmse": 0.4659019404387363,
+        "mape_pct": 14.014316591742437,
+        "rows": 1631,
+        "interval_coverage": 0.923973022685469
+      }
+    },
+    "nominal_interval_coverage": 0.9,
+    "release_calibration_years": [
+      2023,
+      2024
+    ]
+  }
+}

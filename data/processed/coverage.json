@@ -1,0 +1,48 @@
+{
+  "APY": {
+    "DES": {
+      "raw": 455359,
+      "unsupported_crop_season_or_year": 181966,
+      "unrecognized_units": 0,
+      "unmatched_district": 209,
+      "production_recovered_from_reported_yield": 0,
+      "nonpositive_or_missing_area_or_production": 3970,
+      "conflicting_key_rows": 0,
+      "usable_before_source_merge": 269214
+    },
+    "UPAg": {
+      "raw": 156189,
+      "unsupported_crop_season_or_year": 16389,
+      "unmatched_district": 113,
+      "production_recovered_from_reported_yield": 0,
+      "nonpositive_or_missing_area_or_production": 1298,
+      "unit_consistency_failures": 7,
+      "conflicting_key_rows": 0,
+      "usable_before_source_merge": 138382
+    },
+    "merged_rows": 305950,
+    "merged_sources": {
+      "DES": 269214,
+      "UPAg": 36736
+    },
+    "first_year": 1997,
+    "last_year": 2024,
+    "crop_count": 28,
+    "districts_with_apy": 749
+  },
+  "locations": {
+    "districts": 776,
+    "with_centroid": 735
+  },
+  "soil": {
+    "cycle_rows": 1864,
+    "districts": 698,
+    "districts_with_texture": 735
+  },
+  "irrigation": {
+    "district_season_year_rows": 8294
+  },
+  "ecocrop": {
+    "mapped_crops": 29
+  }
+}
