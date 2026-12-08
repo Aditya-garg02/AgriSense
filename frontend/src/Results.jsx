@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import {
   Activity, ArrowDown, ArrowRight, ArrowUp, CalendarDays, ChevronDown, CloudRain, Download, Droplet,
-  FlaskConical, Info, MapPin, Share2, Sprout, Thermometer, Waves, Wheat,
+  Bookmark, FlaskConical, Info, MapPin, Share2, Sprout, Star, Thermometer, Waves, Wheat,
 } from 'lucide-react'
-import { ClimateChart, TrendChart } from './Charts'
+import { TrendChart } from './Charts'
+import { Count } from './MotionDetails'
+
+const DistrictInsights = lazy(() => import('./DistrictInsights'))
 
 const conditions = [
   ['season', CalendarDays, ['season']],
@@ -94,12 +98,12 @@ function SowingWindow({ item, i18n }) {
   )
 }
 
-function CropRecommendations({ matches, i18n }) {
+function CropRecommendations({ matches, i18n, onDetail }) {
   const { t, crop, number } = i18n
   const [first, ...alternatives] = matches
   return (
     <div className="dashboard-grid">
-      <section className="top-crop" data-pdf-break>
+      <motion.section className="top-crop" layoutId={`crop-${first.crop.id}`} data-pdf-break>
         <div className="top-crop-head">
           <div>
             <span className="top-crop-label"><Sprout size={16} aria-hidden="true" />{t('topCrop')}</span>
@@ -108,12 +112,15 @@ function CropRecommendations({ matches, i18n }) {
           <span className="confidence-ring" role="img" title={t('confidenceHelp')}
             aria-label={`${t('confidence')} ${number(first.confidence_pct)}%`}
             style={{ '--score': `${first.confidence_pct}%` }}>
-            <span>{number(first.confidence_pct)}<small>%</small></span>
+            <span><Count value={first.confidence_pct} format={number} /><small>%</small></span>
           </span>
         </div>
         <SowingWindow item={first} i18n={i18n} />
         <div className="top-reasons"><h4>{t('whyCrop')}</h4><CropReasons item={first} i18n={i18n} /></div>
-      </section>
+        <button type="button" className="top-detail" onClick={() => onDetail(first.crop.id)} data-export-ignore>
+          {t('cropDetails')}<ArrowRight size={15} aria-hidden="true" />
+        </button>
+      </motion.section>
       <section className="surface ranked-card" data-pdf-break>
         <h3>{t('alternatives')}</h3>
         {!alternatives.length && <p className="muted">{t('noAlternatives')}</p>}
@@ -124,9 +131,12 @@ function CropRecommendations({ matches, i18n }) {
               <span className="ranked-name">{crop(item.crop)}<span className="score-track" aria-hidden="true">
                 <i style={{ width: `${item.confidence_pct}%` }} />
               </span></span>
-              <b title={t('confidenceHelp')}>{number(item.confidence_pct)}%</b><ChevronDown size={15} aria-hidden="true" />
+              <b title={t('confidenceHelp')}><Count value={item.confidence_pct} format={number} />%</b><ChevronDown size={15} aria-hidden="true" />
             </summary>
             <SowingWindow item={item} i18n={i18n} /><CropReasons item={item} i18n={i18n} />
+            <button type="button" className="quiet-link" onClick={() => onDetail(item.crop.id)} data-export-ignore>
+              {t('cropDetails')}<ArrowRight size={15} aria-hidden="true" />
+            </button>
           </details>
         ))}
       </section>
@@ -141,7 +151,7 @@ function Revenue({ prediction, i18n, value, onChange }) {
   return (
     <section className="surface revenue-card" data-pdf-break>
       <h3>{t('estimate')}</h3>
-      <strong>{revenue == null ? '—' : currency(revenue)}</strong>
+      <strong><Count value={revenue} format={currency} /></strong>
       <label htmlFor="price-per-quintal">{t('rate')}</label>
       <div className="control price-input">
         <span aria-hidden="true">₹</span>
@@ -179,9 +189,8 @@ function Compare({ prediction, i18n }) {
   )
 }
 
-function YieldForecasts({ predictions, profile, i18n }) {
+function YieldForecasts({ predictions, profile, i18n, onDetail, selected, onSelection }) {
   const { t, crop, number } = i18n
-  const [selected, setSelected] = useState(predictions[0].crop.id)
   const [prices, setPrices] = useState({})
   const prediction = predictions.find((item) => item.crop.id === selected) ?? predictions[0]
   const key = prediction.crop.id
@@ -192,15 +201,15 @@ function YieldForecasts({ predictions, profile, i18n }) {
     <>
       {predictions.length > 1 && <div className="forecast-tabs" role="group" aria-label={t('forecast')} data-export-ignore>
         {predictions.map((item) => (
-          <button key={item.crop.id} type="button" aria-pressed={key === item.crop.id} onClick={() => setSelected(item.crop.id)}>
+          <button key={item.crop.id} type="button" aria-pressed={key === item.crop.id} onClick={() => onSelection(item.crop.id)}>
             <span aria-hidden="true">{item.crop.icon}</span>{crop(item.crop)}
           </button>
         ))}
       </div>}
       <div className="dashboard-grid yield-grid">
-        <section className="top-crop forecast-card" data-pdf-break>
+        <motion.section className="top-crop forecast-card" layoutId={`crop-${prediction.crop.id}`} data-pdf-break>
           <span className="top-crop-label"><Activity size={16} aria-hidden="true" />{t('predictedYield')} · {crop(prediction.crop)}</span>
-          <h3>{number(prediction.yield_t_ha, 2)} <small>t/ha</small></h3>
+          <h3><Count value={prediction.yield_t_ha} format={(value) => number(value, 2)} /> <small>t/ha</small></h3>
           {prediction.season !== profile.season && <p className="year-round">{t('yearRound')}</p>}
           <div className="interval" title={`${number(interval.coverage * 100)}% ${t('interval')}`}>
             <p>{number(interval.coverage * 100)}% {t('interval')}</p>
@@ -209,10 +218,13 @@ function YieldForecasts({ predictions, profile, i18n }) {
               <span>{number(interval.upper_t_ha, 2)} t/ha</span></div>
           </div>
           <div className="forecast-facts">
-            <div><span>{t('total')}</span><b>{number(prediction.total_tonnes, 2)} t</b></div>
+            <div><span>{t('total')}</span><b><Count value={prediction.total_tonnes} format={(value) => number(value, 2)} /> t</b></div>
             <div><span>{t('areaUsed')}</span><b>{number(prediction.area_ha, 2)} {t('hectares')}</b></div>
           </div>
-        </section>
+          <button type="button" className="top-detail" onClick={() => onDetail(prediction.crop.id)} data-export-ignore>
+            {t('cropDetails')}<ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </motion.section>
         <Revenue prediction={prediction} i18n={i18n} value={price}
           onChange={(value) => setPrices((rates) => ({ ...rates, [key]: value }))} />
       </div>
@@ -236,21 +248,58 @@ function YieldForecasts({ predictions, profile, i18n }) {
   )
 }
 
-export default function Results({ data, mode, i18n, resultRef, downloading, onDownload, onShare }) {
+export default function Results({ data, mode, form, i18n, resultRef, downloading, onDownload, onShare, onDistrict,
+  favourite, onFavourite, onSave }) {
   const { t } = i18n
   const profile = data.profile
   const hasCrops = Boolean(data.recommendations?.length)
   const hasYield = Boolean(data.predictions?.length)
+  const reduced = useReducedMotion()
+  const [detailCrop, setDetailCrop] = useState('')
+  const options = Array.from(new Map([
+    ...(data.recommendations ?? []).map((item) => item.crop),
+    ...(data.predictions ?? []).map((item) => item.crop),
+    ...profile.available_crops,
+  ].map((item) => [item.id, item])).values())
+  const initialCrop = data.predictions?.[0]?.crop.id ?? data.recommendations?.[0]?.crop.id
+  const [selected, setSelected] = useState(initialCrop ?? profile.available_crops[0]?.id ?? '')
+  const detail = options.find((item) => item.id === detailCrop)
+  const chosen = detail ?? options.find((item) => item.id === selected)
+  function showDetail(crop) {
+    setDetailCrop(crop)
+    if (crop) setSelected(crop)
+    requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: 'start' }))
+  }
+  async function downloadReport() {
+    if (!detailCrop) return onDownload()
+    setDetailCrop('')
+    try {
+      await onDownload()
+    } finally {
+      setDetailCrop((current) => current || detailCrop)
+    }
+  }
   return (
+    <LayoutGroup id={profile.location.id}>
     <article className="results" ref={resultRef} aria-labelledby="result-title">
+      <div className="surface report-summary" data-export-ignore>
+        <span><MapPin size={15} aria-hidden="true" />{i18n.state(profile.location.state)} · {profile.location.district}</span>
+        <strong>{chosen && `${i18n.crop(chosen)} · `}{t(profile.season)}</strong>
+        <button type="button" className="secondary favourite-button" aria-pressed={favourite}
+          onClick={() => onFavourite(profile.location)}>
+          <Star size={16} aria-hidden="true" />{t(favourite ? 'removeFavourite' : 'addFavourite')}
+        </button>
+      </div>
       <header className="results-heading" data-pdf-break>
         <div>
           <p className="result-meta"><MapPin size={15} aria-hidden="true" />{i18n.state(profile.location.state)} · {t(profile.season)} {profile.year}</p>
-          <h2 id="result-title">{profile.location.district}</h2>
+          <h2 id="result-title">{profile.location.district}
+            {detail && ` · ${i18n.crop(detail)}`}</h2>
         </div>
         {(hasCrops || hasYield) && <div className="result-actions" data-export-ignore>
+          <button type="button" className="secondary" onClick={onSave}><Bookmark size={17} aria-hidden="true" />{t('saveReport')}</button>
           <button type="button" className="secondary" onClick={onShare}><Share2 size={17} aria-hidden="true" />{t('share')}</button>
-          <button type="button" className="secondary" disabled={downloading} onClick={onDownload}>
+          <button type="button" className="secondary" disabled={downloading} onClick={downloadReport}>
             <Download size={17} aria-hidden="true" />{t(downloading ? 'downloading' : 'download')}
           </button>
         </div>}
@@ -261,10 +310,21 @@ export default function Results({ data, mode, i18n, resultRef, downloading, onDo
           {t('incompletePredictions')} · {data.unavailable_crops.map(i18n.crop).join(', ')}
         </p>
       )}
-      {hasCrops && mode === 'recommend' && <CropRecommendations matches={data.recommendations} i18n={i18n} />}
-      {hasYield && mode === 'yield' && <YieldForecasts predictions={data.predictions} profile={profile} i18n={i18n} />}
-      <Conditions profile={profile} i18n={i18n} />
-      <ClimateChart climate={profile.climate} i18n={i18n} />
+      {detailCrop ? <motion.section className="top-crop crop-detail-banner" layoutId={`crop-${detailCrop}`}
+        transition={{ duration: reduced ? 0 : 0.48 }} data-pdf-break>
+        <h3>{detail && i18n.crop(detail)}</h3>
+        <button type="button" className="top-detail" onClick={() => showDetail('')} data-export-ignore>{t('backToResults')}</button>
+      </motion.section> : <>
+        {hasCrops && mode === 'recommend' && <CropRecommendations matches={data.recommendations} i18n={i18n} onDetail={showDetail} />}
+        {hasYield && mode === 'yield' && <YieldForecasts predictions={data.predictions} profile={profile} i18n={i18n}
+          onDetail={showDetail} selected={selected} onSelection={setSelected} />}
+        <Conditions profile={profile} i18n={i18n} />
+      </>}
+      <Suspense fallback={<div className="skeleton surface" aria-label={t('loadingInsights')} />}>
+        <DistrictInsights profile={profile} options={options} initialCrop={selected} form={form}
+          detailCrop={detailCrop} onDetail={showDetail} onSelection={setSelected} onDistrict={onDistrict} i18n={i18n} />
+      </Suspense>
     </article>
+    </LayoutGroup>
   )
 }

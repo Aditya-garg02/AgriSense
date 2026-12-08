@@ -4,7 +4,7 @@
 
 AgriSense combines crop records from DES and UPAg, NASA POWER climate normals, Soil Health Card surveys and FAO EcoCrop suitability ranges. Choose a state and district to plan a crop. Add hectares to estimate yield and total production.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [API](#api) · [Model validation](#model-validation) · [Training and deployment](#training-and-deployment) · [Screenshots](#screenshots)
+[Quick start](#quick-start) · [Architecture](#architecture) · [API](#api) · [Model validation](#model-validation) · [District data](#district-dashboard-data) · [Training and deployment](#training-and-deployment) · [Screenshots](#screenshots)
 
 ![AgriSense field planner with searchable State and District inputs](docs/screenshots/planner.png)
 
@@ -13,7 +13,9 @@ AgriSense combines crop records from DES and UPAg, NASA POWER climate normals, S
 - **Find suitable crops.** Get up to five ranked crops with a suitability explanation and a sourced sowing window. Area is optional.
 - **Forecast a harvest.** Choose a crop, or use the three highest-ranked recommendations where local yield history is available. View tonnes per hectare, expected production, a prediction interval, a 10-year district trend and SHAP explanations.
 - **Review or edit field conditions.** See the detected season, rainfall, temperature, humidity, soil pH, nutrients, texture and irrigation. The planner labels estimates and missing values. Advanced settings accept local measurements.
-- **Use and share the results.** Estimate gross revenue from published MSP where applicable or enter a local price. Use the dashboard in English or Hindi, switch themes, locate your district and download a PDF.
+- **Use and share the results.** Compare market-based revenue and net profit, save districts and reports in this browser, and share the planner or comparison inputs by URL. Download a complete report with charts in English or Hindi.
+- **Explore district harvest history.** Choose a crop and year on the India district map. Play the Yield Time Machine at 1× or 2×, rank districts or states, and open a district in the planner.
+- **Plan a season.** Review the district's climate anomaly, seven-day forecast, crop calendar, soil gauges, similar districts and rotation options. Compare two districts or test temperature, rainfall and irrigation changes against the saved yield model.
 
 ## Quick start
 
@@ -41,6 +43,8 @@ python -m venv .venv
 
 Open [AgriSense](http://127.0.0.1:8000) and select **Punjab → Ludhiana** to try a Rabi planner example. For an explicit forecast, select **Predict Yield**, choose **Wheat**, enter **2.5 ha**, and set the season to **Rabi** in Advanced settings. The launcher installs the locked frontend dependencies and builds the dashboard on first run. The repository includes the trained bundle and seeded climate cache, so you can use supported districts offline after installing dependencies.
 
+Try **District explorer** with Wheat to play the harvest history or use **Compare districts** to run the same crop, season and area for Ludhiana and Amritsar. On the report, set a cost per hectare to rank available crops by expected net profit.
+
 ## Architecture
 
 ```mermaid
@@ -52,6 +56,10 @@ flowchart LR
     Train --> Bundle["joblib model bundle and metrics.json"]
     Bundle --> API["FastAPI district profiles and inference"]
     SQLite --> API
+    Prepare --> APY[("Processed APY and district geometry")]
+    APY --> API
+    Markets[("Agmarknet monthly prices and MSP")] --> API
+    Live["Open-Meteo, NASA POWER and optional MODIS"] --> API
     API <--> UI["React and Vite dashboard"]
 ```
 
@@ -74,6 +82,10 @@ Open the [interactive API documentation](http://127.0.0.1:8000/docs) for the ful
 | POST | `/api/recommend` | Up to five ranked crops with suitability checks and sowing windows |
 | POST | `/api/predict-yield` | Per-hectare and total yield, interval, prior harvests and SHAP explanations |
 | POST | `/api/locate` | Resolve coordinates against local district polygons |
+| GET | `/api/map/catalog`, `/api/map/boundaries`, `/api/map/yields` | District geometry and observed annual APY records for the map and timeline |
+| GET | `/api/insights/climate`, `/api/insights/weather`, `/api/insights/calendar` | Climate normals, matched-month rainfall anomaly, forecast and calendar |
+| GET | `/api/insights/soil`, `/api/insights/risk`, `/api/insights/similar`, `/api/insights/ndvi` | Soil and fertilizer context, crop risk, comparable districts and optional satellite data |
+| POST | `/api/insights/profit`, `/api/insights/simulate`, `/api/insights/rotation` | Compare crop profitability, rerun yield scenarios and rank rotations |
 
 The following PowerShell example forecasts wheat for 2.5 hectares and overrides the district pH while keeping the other derived conditions.
 
@@ -114,6 +126,25 @@ The crop pipeline ran on **150 held-out districts**. The LightGBM classifier alo
 - [Model card and supported use](models/agrisense/MODEL_CARD.md)
 - [Data sources, licenses, coverage and cleaning rules](DATA.md)
 
+## District dashboard data
+
+| Feature | Source and coverage | Licence or reuse |
+| --- | --- | --- |
+| Map, Yield Time Machine, comparisons and yield history | 735 district polygons from the [2020 India district compilation](https://github.com/abhatia08/india_shp_2020). Cleaned [DES and UPAg APY records](https://ckandev.indiadataportal.com/dataset/area-production-yield-apy) cover crop years 1997–98 to 2024–25. | MIT for the boundary repository with underlying source notices. Open Data Commons Attribution for the APY extract. |
+| Climate normals, rainfall anomaly and the climate-driven sky | [NASA POWER](https://power.larc.nasa.gov/docs/services/api/temporal/daily/). Monthly data cached for 1982–2025. Current-year observations are compared against the same months in the previous 20 years when all observations exist. | NASA open data. |
+| Seven-day weather and sowing advice | [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Updated live at the district centroid. Sowing alerts apply the documented app rule to the published forecast. | CC BY 4.0 data. The free hosted API is for non-commercial use. |
+| Crop calendar and rotation | [DES crop calendars, 2024–25](https://nccd.gov.in/uploads/Agricultural_Statisitcs_at_a_Glance_2024_25_11da3cd37d.pdf#page=443), [ICAR cropping calendar, 2026](https://icar.org.in/sites/default/files/Circulars/India_BRICS_Agriculture_Report.pdf#page=6), and [ICAR-IIPR rotation research](https://www.icar-iipr.org.in/eco-efficient-farming/), accessed December 2026. Indicative national calendar windows are labeled. | Public government publications. The cited documents list no reuse licence. |
+| Profit estimator and mandi trend | 20,345 [Agmarknet](https://ckandev.indiadataportal.com/dataset/1749d812-35b4-4635-ac29-dd3116ed31b0) district–crop–month aggregates across 525 districts and 22 crops. Source records cover 27 October 2025 through 31 May 2026. The [November 2026 MSP statement](https://desagri.gov.in/wp-content/uploads/2026/11/MSP-Statement_English.pdf) provides dated fallback prices where applicable. | ODC-BY mandi extract. Public government MSP statement with no reuse licence listed. |
+| Soil Health Card, fertilizer and similar districts | [SHC district survey medians](https://doi.org/10.5281/zenodo.24269013) from 2015–26, including usable organic carbon for 659 districts, [RLBC Agricultural University thresholds](https://rlbcau.ac.in/wp-content/uploads/2026/02/Agri-Life-11th-Issue-English.pdf#page=32) and [ICAR-IISS district fertilizer rates](https://www.icar-ciah.org/include/pdf/advisory/2026/jun_2026/GFR_district_wise_03062026.pdf) published in June 2026. Nearest neighbours also use NASA climate and APY planted-area shares. | CC BY 4.0 for the SHC summaries. Public technical references for thresholds and doses. |
+| Risk and What-If Simulator | Recent APY harvests, current NASA rainfall anomaly and the existing LightGBM/regression bundle. Raw APY reports include 1,186 matched observations with positive planted area and explicitly zero production and yield. | Same attribution as APY and NASA POWER. |
+| Optional satellite vegetation trend | [NASA MODIS MOD13Q1 through ORNL DAAC](https://modis.ornl.gov/data/modis_webservice.html). Uses available 16-day composites within a small neighbourhood around the centroid. | NASA open data. The card is omitted when the provider is unavailable. |
+
+**Observed yields.** The map divides total production by total cultivated area. Whole-year summaries are included only when a district, crop and year lack separately reported seasons. Explicit zero-production records with positive area count as zero yield. Empty districts stay grey. The legend uses one scale per crop across the timeline.
+
+**Profit and risk.** The mandi sparkline shows a 12-month window ending at the latest available local quote, with gaps for unreported months. A recent district quote takes priority over a matching MSP. Profit uses the user's editable cost per hectare. The illustrative risk score weights yield volatility at 45%, the absolute rainfall anomaly at 30%, and unusually low or zero reported yields at 25%. It requires at least five harvest observations and a complete anomaly comparison. Historical loss signals describe reported yields and have no attributed cause.
+
+**Soil and scenarios.** The district Soil Health Card displays measured survey medians, and the peer search compares soil properties measured in both districts. The fertilizer card gives an official N–P₂O₅–K₂O reference for matching crop and season entries from 11 Punjab districts. The simulator calls the published model with altered inputs and uses the original local conditions for its baseline. Features report **Data unavailable** when required observations or a valid reference are missing.
+
 ## Training and deployment
 
 ### Retrain, test and develop
@@ -127,7 +158,13 @@ python -m pytest -q
 
 Training downloads missing source files, preloads district climate history, and rebuilds `models/agrisense/bundle.joblib` and `metrics.json`. Run `python -m ml.sources --refresh` to refresh the raw files. For an offline rebuild, run `python train.py` with the source files and climate cache already present. The [validation notebook](notebooks/validation.ipynb) can inspect the saved metrics.
 
+The exploration features use the existing processed APY file and the existing models. To regenerate only the dashboard's supplemental observations, use `python -m backend.companion` with the raw APY and SHC files already present. Run `python -m backend.market` to refresh the mandi aggregates from the public CSV. The provider's raw extract is roughly 800 MB and the repository includes the compact aggregation.
+
 Use `python run.py --rebuild` to rebuild and serve the production dashboard after editing frontend code. For hot reload, use `python -m uvicorn backend.main:app --port 8000` in one terminal, then run `npm --prefix frontend ci` and `npm --prefix frontend run dev` in a second terminal. [Open the Vite development dashboard](http://127.0.0.1:5173).
+
+### Verification
+
+The production planner scored **92/100 for mobile performance** and **100/100 for accessibility** in Lighthouse on 8 December 2026. The browser walkthrough covered keyboard map controls, live weather, the simulator, saved reports, shared comparisons, Hindi layout and PDF export. The 15 Python tests cover the model and data pipeline as well as the district endpoints and their missing-data behavior.
 
 ### Host the built application
 
@@ -142,14 +179,32 @@ Use a Python-capable host with the model bundle and a writable `data/processed` 
 
 | Setting | Effect |
 | --- | --- |
-| `AGRISENSE_OFFLINE=1` | Use the local climate cache and skip requests to NASA POWER. |
+| `AGRISENSE_OFFLINE=1` | Use the local climate cache and skip public weather, current-year rainfall and satellite requests. |
 | `AGRISENSE_ALLOWED_ORIGINS` | Comma-separated allowlist for separate frontend origins. Defaults to the local Vite origins. |
 | `--host`, `--port` | Change the launcher bind address or port. Defaults are `127.0.0.1` and `8000`. |
 | `--rebuild` | Rebuild the frontend before serving. |
 
 ## Screenshots
 
-The dashboard supports English and Hindi, light and dark themes, local recent searches, a shareable input link and downloadable result PDFs.
+### District explorer and Yield Time Machine
+
+![District explorer with the crop-year timeline and yield ranking](docs/screenshots/district-explorer.png)
+
+![Animated Yield Time Machine](docs/screenshots/yield-time-machine.gif)
+
+### District report and What-If Simulator
+
+![Climate, seven-day weather and district planning cards](docs/screenshots/district-insights.png)
+
+![Animated What-If Simulator re-running the saved yield model](docs/screenshots/what-if-simulator.gif)
+
+[Open a still frame of the What-If Simulator](docs/screenshots/what-if-dashboard.png).
+
+### District comparison
+
+![Side-by-side comparison of two districts](docs/screenshots/district-comparison.png)
+
+### Desktop and mobile forecasts
 
 ![Desktop yield dashboard with a Ludhiana wheat forecast](docs/screenshots/yield-dashboard.png)
 

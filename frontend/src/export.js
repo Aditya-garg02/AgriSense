@@ -1,10 +1,17 @@
 export async function saveResultPdf(node, district) {
   const [{ toCanvas }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')])
+  const limit = performance.now() + 15000
+  while (node.querySelector('.insight-skeleton') && performance.now() < limit) {
+    await new Promise((resolve) => setTimeout(resolve, 140))
+  }
+  if (node.querySelector('.insight-skeleton')) throw new Error('District report is still loading')
   const details = [...node.querySelectorAll('details.pdf-detail')].map((element) => [element, element.open])
+  node.classList.add('exporting-report')
   details.forEach(([element]) => { element.open = true })
   try {
-    await document.fonts.ready
+    await Promise.all([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 460))])
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    if (!node.isConnected) throw new Error('District report was closed')
     const width = node.getBoundingClientRect().width
     const top = node.getBoundingClientRect().top
     const pageBreaks = [...node.querySelectorAll('[data-pdf-break]')]
@@ -45,5 +52,6 @@ export async function saveResultPdf(node, district) {
     pdf.save(`AgriSense-${district.replace(/[^\p{L}\p{N}-]+/gu, '-')}.pdf`)
   } finally {
     details.forEach(([element, wasOpen]) => { element.open = wasOpen })
+    node.classList.remove('exporting-report')
   }
 }

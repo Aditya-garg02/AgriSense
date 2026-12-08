@@ -1,3 +1,5 @@
+import { insightText } from './insightI18n'
+
 const en = {
   planner: 'Field planner', sources: 'Data sources', light: 'Light mode', dark: 'Dark mode',
   skip: 'Skip to field planner',
@@ -136,7 +138,7 @@ export function localize(language) {
   const strings = hindi ? hi : en
   return {
     language,
-    t: (key) => strings[key] ?? en[key] ?? key,
+    t: (key) => insightText[key]?.[hindi ? 1 : 0] ?? strings[key] ?? en[key] ?? key,
     state: (name) => (hindi ? statesHi[name] : name) ?? name,
     crop: (item) => (hindi ? item.hindi : item.name) ?? item.name,
     number: (value, digits = 1) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value),

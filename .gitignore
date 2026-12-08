@@ -24,7 +24,6 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*.part
 data/processed/power.sqlite3-*
-data/processed/apy.parquet
 data/processed/district_alias_matches.csv
 models/agrisense/*.part
 frontend/node_modules/

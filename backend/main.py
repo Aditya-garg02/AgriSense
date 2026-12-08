@@ -7,10 +7,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.cache import ExpiringCache
+from backend.insights import register_insights
+from backend.observations import Observations
 from backend.schemas import LocationRequest, Name, RecommendationRequest, Season, YieldRequest
 from ml.climate import detected_season, india_today
 from ml.inference import DataUnavailable, Engine, district_summary
@@ -33,6 +36,7 @@ def create_app(engine=None, *, today=india_today, frontend=None):
                 app.state.engine = Engine.load(online=os.getenv("AGRISENSE_OFFLINE") != "1")
             except (OSError, ValueError, ImportError, KeyError):
                 logger.exception("Could not load the AgriSense model from %s", BUNDLE)
+        app.state.observations = Observations(app.state.engine) if app.state.engine is not None else None
         yield
 
     api = FastAPI(
@@ -45,6 +49,7 @@ def create_app(engine=None, *, today=india_today, frontend=None):
         CORSMiddleware, allow_origins=[value.strip() for value in origins.split(",") if value.strip()],
         allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
     )
+    api.add_middleware(GZipMiddleware, minimum_size=1500)
 
     @api.exception_handler(RequestValidationError)
     async def invalid_request(_request, exc):
@@ -140,6 +145,7 @@ def create_app(engine=None, *, today=india_today, frontend=None):
             raise DataUnavailable("location_not_mapped", "This location could not be matched to a mapped district in India.")
         return district_summary(district)
 
+    register_insights(api, get_profile, service, today)
     build = ROOT / "frontend" / "dist" if frontend is None else frontend
     if build.is_dir():
         api.mount("/", StaticFiles(directory=build, html=True), name="frontend")

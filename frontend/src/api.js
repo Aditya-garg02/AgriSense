@@ -89,3 +89,15 @@ export function readShared() {
     },
   }
 }
+
+export function readComparison() {
+  const query = new URLSearchParams(window.location.search)
+  if (query.get('view') !== 'compare') return null
+  const places = ['a', 'b'].map((key) => ({ state: query.get(`state-${key}`) || '', district: query.get(`district-${key}`) || '' }))
+  if (!places.every((place) => place.state && place.district)) return null
+  return {
+    places, crop: query.get('crop') || 'wheat',
+    season: ['Kharif', 'Rabi', 'Zaid'].includes(query.get('season')) ? query.get('season') : '',
+    area: Number(query.get('area')) > 0 && Number(query.get('area')) <= 1000000 ? query.get('area') : '1',
+  }
+}

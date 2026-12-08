@@ -1,15 +1,21 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
-import { ArrowUpRight, CloudRain, FlaskConical, Globe2, History, Moon, Sprout, Sun, Wheat, X } from 'lucide-react'
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'framer-motion'
+import { ArrowUpRight, CloudRain, FlaskConical, Globe2, History, Moon, Sprout, Star, Sun, Wheat, X } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-devanagari'
 import './styles.css'
-import { addRecent, availableStorage, emptyForm, linkFor, readRecent, readShared, request, saveStorage, withQuery } from './api'
+import './insights.css'
+import { addRecent, availableStorage, emptyForm, linkFor, readComparison, readRecent, readShared, request, saveStorage, withQuery } from './api'
 import { localize } from './i18n'
 import { Planner } from './Planner'
+import { ClimateSky, CropPlant } from './MotionDetails'
+import { useEndpoint } from './useEndpoint'
+import { changeFavourite, readFavourites, readReports, saveReport } from './saved'
 
 const Results = lazy(() => import('./Results'))
+const Explore = lazy(() => import('./Explore'))
+const CompareDistricts = lazy(() => import('./CompareDistricts'))
 const sources = [
   ['dataClimate', 'dataClimateText', CloudRain, 'https://power.larc.nasa.gov/docs/services/api/temporal/monthly/'],
   ['dataSoil', 'dataSoilText', FlaskConical, 'https://doi.org/10.5281/zenodo.24269013'],
@@ -23,8 +29,7 @@ function DataSources({ i18n, compact }) {
       <h2>{t('sources')}</h2>
       <div className="source-grid">
         {sources.map(([label, description, Icon, url]) => (
-          <a className="surface source-card" href={url} target="_blank" rel="noreferrer" key={label}
-            aria-label={`${t('linkSources')} · ${t(label)}`}>
+          <a className="surface source-card" href={url} target="_blank" rel="noreferrer" key={label}>
             <span className="tile-icon"><Icon size={21} aria-hidden="true" /></span>
             <div><h3>{t(label)}</h3><p>{t(description)}</p></div>
             <ArrowUpRight className="source-arrow" size={16} aria-hidden="true" />
@@ -51,30 +56,56 @@ function RecentSearches({ i18n, items, onSelect }) {
   )
 }
 
-function Loading({ t }) {
+function Loading({ t, i18n, stages }) {
   return (
     <div className="loading" role="status">
-      <div className="loading-text"><Sprout size={19} aria-hidden="true" />{t('finding')}</div>
+      <div className="loading-text">{i18n ? <CropPlant stages={stages} i18n={i18n} /> : <Sprout size={19} aria-hidden="true" />}
+        {t('finding')}</div>
       <div className="loading-rail" aria-hidden="true"><i /></div>
       <div className="dashboard-grid" aria-hidden="true">
-        <div className="skeleton surface" /><div className="skeleton surface" />
+        <div className="skeleton surface report-skeleton"><i /><i /><i /></div>
+        <div className="skeleton surface report-skeleton"><i /><i /><i /><i /></div>
       </div>
     </div>
   )
 }
 
+function SavedItems({ favourites, reports, i18n, onDistrict, onReport }) {
+  const { t } = i18n
+  return <>
+    {favourites.length > 0 && <section className="recent">
+      <h2><Star size={19} aria-hidden="true" />{t('favourites')}</h2>
+      <div>{favourites.map((place) => <button type="button" key={place.id} onClick={() => onDistrict(place)}>
+        <strong>{place.district}</strong><span>{i18n.state(place.state)}</span>
+      </button>)}</div>
+    </section>}
+    {reports.length > 0 && <section className="recent">
+      <h2><History size={19} aria-hidden="true" />{t('pastReports')}</h2>
+      <div>{reports.map((report) => <button type="button" key={report.id} onClick={() => onReport(report)}>
+        <strong>{report.data.profile.location.district}</strong>
+        <span>{t(report.mode)} · {t(report.data.profile.season)} {report.data.profile.year}</span>
+      </button>)}</div>
+    </section>}
+  </>
+}
+
 function App() {
   const shared = useMemo(readShared, [])
+  const initialComparison = useMemo(readComparison, [])
+  const reducedMotion = useReducedMotion()
   const [language, setLanguage] = useState(() => availableStorage('agrisense.lang', 'en') === 'hi' ? 'hi' : 'en')
   const [theme, setTheme] = useState(() => availableStorage('agrisense.theme',
     window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   const [mode, setMode] = useState(shared?.mode ?? 'recommend')
+  const [view, setView] = useState(initialComparison ? 'compare' : 'planner')
   const [form, setForm] = useState(shared?.form ?? emptyForm)
   const [states, setStates] = useState([])
   const [districtList, setDistrictList] = useState({ state: '', districts: [] })
   const [listRetry, setListRetry] = useState(0)
   const [profile, setProfile] = useState(null)
   const [recent, setRecent] = useState(readRecent)
+  const [favourites, setFavourites] = useState(readFavourites)
+  const [reports, setReports] = useState(readReports)
   const [loading, setLoading] = useState(false)
   const [locating, setLocating] = useState(false)
   const [error, setError] = useState(null)
@@ -90,6 +121,11 @@ function App() {
   const { t } = i18n
   const districtLoading = Boolean(form.state && districtList.state !== form.state)
   const districts = districtLoading ? [] : districtList.districts
+  const loadingCalendar = useEndpoint(loading && form.crop && form.district ? withQuery('/api/insights/calendar', {
+    state: form.state, district: form.district, crop: form.crop, season: form.season,
+  }) : null)
+  const route = { initial: reducedMotion ? false : { opacity: 0, y: 5 }, animate: { opacity: 1, y: 0 },
+    transition: { duration: reducedMotion ? 0 : 0.31 } }
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -192,6 +228,19 @@ function App() {
     setMode(next)
   }
 
+  function navigate(next) {
+    setView(next)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function selectPlace(place, open = false) {
+    stopRequest()
+    setError(null)
+    setResult(null)
+    setForm((current) => ({ ...current, state: place.state, district: place.id, districtName: place.district, crop: '' }))
+    if (open) navigate('planner')
+  }
+
   async function submit(kind, input) {
     stopRequest()
     setError(null)
@@ -255,8 +304,7 @@ function App() {
     }
   }
 
-  async function share() {
-    const url = linkFor(result.mode, result.form)
+  async function share(url) {
     try {
       await navigator.clipboard.writeText(url)
       setToast('copied')
@@ -266,10 +314,12 @@ function App() {
   }
 
   async function download() {
+    const report = resultRef.current
+    const district = result.form.districtName
     setDownloading(true)
     try {
       const { saveResultPdf } = await import('./export')
-      await saveResultPdf(resultRef.current, result.form.districtName)
+      await saveResultPdf(report, district)
     } catch (failure) {
       console.error('PDF export failed', failure)
       setToast('downloadError')
@@ -279,16 +329,26 @@ function App() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <a href="#planner" className="skip">{t('skip')}</a>
+    <MotionConfig reducedMotion="user" transition={{ duration: reducedMotion ? 0 : 0.32 }}>
+      <a href={`#${view}`} className="skip">{t('skip')}</a>
       <header className="site-header">
         <div className="shell navigation">
           <a href="#" className="wordmark" aria-label="AgriSense"><span><Sprout size={24} strokeWidth={2.3} aria-hidden="true" /></span>AgriSense</a>
-          <nav aria-label={t('planner')}><a href="#planner">{t('planner')}</a><a href="#sources">{t('sources')}</a></nav>
+          <nav className="project-tabs" aria-label="AgriSense">
+            <LayoutGroup id="site-navigation">
+              {[['planner', 'planner'], ['explore', 'explore'], ['compare', 'compareDistricts']].map(([page, label]) => (
+                <button key={page} type="button" aria-current={view === page ? 'page' : undefined} onClick={() => navigate(page)}>
+                  {t(label)}{view === page && <motion.i aria-hidden="true" layoutId={reducedMotion ? undefined : 'active-page'}
+                    transition={{ duration: reducedMotion ? 0 : 0.28 }} />}
+                </button>
+              ))}
+            </LayoutGroup>
+          </nav>
           <div className="nav-actions">
-            <button className="language" type="button" onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-              aria-label={language === 'en' ? 'Switch to Hindi' : 'Switch to English'}>
-              <Globe2 size={17} aria-hidden="true" /><span>{language === 'en' ? 'हिन्दी' : 'English'}</span>
+            <button className="language" type="button" onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}>
+              <Globe2 size={17} aria-hidden="true" />
+              <span lang={language === 'en' ? 'hi' : 'en'}>{language === 'en' ? 'हिन्दी' : 'English'}</span>
+              <span className="sr-only">{t('switchLanguage')}</span>
             </button>
             <button className="theme" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               title={t(theme === 'dark' ? 'light' : 'dark')} aria-label={t(theme === 'dark' ? 'light' : 'dark')}>
@@ -297,13 +357,22 @@ function App() {
           </div>
         </div>
       </header>
-      <div className="hero">
+      {view === 'planner' && <div className="hero">
+        <ClimateSky conditions={profile?.conditions} />
         <div className="shell hero-content">
           <h1>{t('heroFirst')}<br /><em>{t('heroSecond')}</em></h1>
           <p>{t('heroDescription')}</p>
         </div>
-      </div>
-      <main className="shell">
+      </div>}
+      {view === 'explore' ? <motion.main className="shell" key="explore" {...route}>
+        <Suspense fallback={<Loading t={t} />}>
+          <Explore i18n={i18n} initialCrop={form.crop} onSelect={selectPlace} onOpen={(place) => selectPlace(place, true)} />
+        </Suspense>
+      </motion.main> : view === 'compare' ? <motion.main className="shell" key="compare" {...route}>
+        <Suspense fallback={<Loading t={t} />}>
+          <CompareDistricts states={states} i18n={i18n} current={form} initial={initialComparison} onShare={share} />
+        </Suspense>
+      </motion.main> : <motion.main className="shell" key="planner" {...route}>
         <Planner i18n={i18n} mode={mode} form={form} states={states} districts={districts} profile={profile}
           loading={loading} districtLoading={districtLoading} locating={locating} error={error ? t(error) : null}
           onMode={changeMode} onChange={edit} onState={changeState} onDistrict={changeDistrict}
@@ -316,11 +385,17 @@ function App() {
           }}>{t('retry')}</button>}
         <div ref={resultsAnchor} className="results-anchor" aria-live="polite">
           <AnimatePresence mode="wait">
-            {loading ? <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Loading t={t} /></motion.div>
-              : result && <motion.div key={result.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            {loading ? <motion.div key="loading" {...route} exit={{ opacity: reducedMotion ? 1 : 0 }}>
+              <Loading t={t} i18n={i18n} stages={loadingCalendar.data?.stages} />
+            </motion.div>
+              : result && <motion.div key={result.id} {...route} className="prediction-arrival">
                 <Suspense fallback={<Loading t={t} />}>
-                  <Results data={result.data} mode={result.mode} i18n={i18n} resultRef={resultRef}
-                    downloading={downloading} onDownload={download} onShare={share} />
+                  <Results data={result.data} mode={result.mode} form={result.form} i18n={i18n} resultRef={resultRef}
+                    onDistrict={(place) => selectPlace(place, true)}
+                    favourite={favourites.some((place) => place.id === result.data.profile.location.id)}
+                    onFavourite={(place) => setFavourites((places) => changeFavourite(place, places))}
+                    onSave={() => { setReports((entries) => saveReport(result, entries)); setToast('reportSaved') }}
+                    downloading={downloading} onDownload={download} onShare={() => share(linkFor(result.mode, result.form))} />
                 </Suspense>
               </motion.div>}
           </AnimatePresence>
@@ -330,8 +405,17 @@ function App() {
           setForm(item.form)
           submit(item.mode, item.form)
         }} />}
+        <SavedItems favourites={favourites} reports={reports} i18n={i18n} onDistrict={selectPlace}
+          onReport={(report) => {
+            stopRequest()
+            setError(null)
+            setMode(report.mode)
+            setForm(report.form)
+            setResult(report)
+            requestAnimationFrame(() => resultsAnchor.current?.scrollIntoView({ block: 'start' }))
+          }} />
         <DataSources i18n={i18n} compact={Boolean(result)} />
-      </main>
+      </motion.main>}
       <footer className="site-footer"><div className="shell"><Sprout size={17} aria-hidden="true" />AgriSense</div></footer>
       {toast && <div className="toast" role="status">{t(toast)}</div>}
       {shareLink && <div className="toast share-panel" role="status">
