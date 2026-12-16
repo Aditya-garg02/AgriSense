@@ -4,6 +4,10 @@
 
 AgriSense combines crop records from DES and UPAg, NASA POWER climate normals, Soil Health Card surveys and FAO EcoCrop suitability ranges. Choose a state and district to plan a crop. Add hectares to estimate yield and total production.
 
+**Try it online.** The browser demo runs the original crop recommendation and yield models directly on GitHub Pages. [Open the browser demo](https://aditya-garg02.github.io/AgriSense/)
+
+**Run the district dashboard.** District maps, live weather, comparisons, and what-if scenarios use the FastAPI app. Follow the [local setup](#quick-start) to run it on your computer.
+
 [Quick start](#quick-start) · [Architecture](#architecture) · [API](#api) · [Model validation](#model-validation) · [District data](#district-dashboard-data) · [Training and deployment](#training-and-deployment) · [Screenshots](#screenshots)
 
 ![AgriSense field planner with searchable State and District inputs](docs/screenshots/planner.png)
@@ -41,7 +45,9 @@ python -m venv .venv
 .venv/bin/python run.py
 ```
 
-Open [AgriSense](http://127.0.0.1:8000) and select **Punjab → Ludhiana** to try a Rabi planner example. For an explicit forecast, select **Predict Yield**, choose **Wheat**, enter **2.5 ha**, and set the season to **Rabi** in Advanced settings. The launcher installs the locked frontend dependencies and builds the dashboard on first run. The repository includes the trained bundle and seeded climate cache, so you can use supported districts offline after installing dependencies.
+Open the address printed by `run.py` once the terminal reports **Application startup complete**. It usually uses `http://127.0.0.1:8000/` and picks a free port if 8000 is busy. Keep the terminal running while using the dashboard. The launcher installs the locked frontend dependencies and builds the dashboard on first run. The repository includes the trained bundle and seeded climate cache for supported districts.
+
+Select **Punjab → Ludhiana** to try a Rabi planner example. For a forecast, select **Predict Yield**, choose **Wheat**, enter **2.5 ha**, and set the season to **Rabi** in Advanced settings.
 
 Try **District explorer** with Wheat to play the harvest history or use **Compare districts** to run the same crop, season and area for Ludhiana and Amritsar. On the report, set a cost per hectare to rank available crops by expected net profit.
 
@@ -67,11 +73,11 @@ flowchart LR
 - `ml` implements data joins, feature construction, model fitting and inference. `models/agrisense` contains the model bundle, evaluation metrics and [model card](models/agrisense/MODEL_CARD.md).
 - `backend` exposes the API and serves the production frontend. `frontend` contains the React, Tailwind, Framer Motion and Recharts app.
 - `tests` covers source cleaning, lag timing, climate conversion, API validation and real-model sanity checks. `notebooks/validation.ipynb` reads the saved evaluation.
-- To revisit the original Tkinter app, run `python train_models.py` followed by `python gui.py`. The [legacy GitHub Pages demo](https://aditya-garg02.github.io/AgriSense/) is served from `docs`. The refactored app uses the FastAPI server described above.
+- To revisit the original Tkinter app, run `python train_models.py` followed by `python gui.py`. GitHub Pages serves the original browser demo from `docs/`.
 
 ## API
 
-Open the [interactive API documentation](http://127.0.0.1:8000/docs) for the full request schemas and validation ranges. The built dashboard and the API share one origin.
+While the app is running locally, add `/docs` to the address printed by the launcher for interactive API documentation, request schemas, and validation ranges. The built dashboard and the API share one origin.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
@@ -90,6 +96,7 @@ Open the [interactive API documentation](http://127.0.0.1:8000/docs) for the ful
 The following PowerShell example forecasts wheat for 2.5 hectares and overrides the district pH while keeping the other derived conditions.
 
 ```powershell
+$agrisenseUrl = (Read-Host 'Paste the AgriSense address printed by run.py').TrimEnd('/')
 $forecast = @{
     state = 'Punjab'
     district = 'Ludhiana'
@@ -100,7 +107,7 @@ $forecast = @{
 } | ConvertTo-Json -Depth 3
 
 Invoke-RestMethod -Method Post `
-    -Uri 'http://127.0.0.1:8000/api/predict-yield' `
+    -Uri "$agrisenseUrl/api/predict-yield" `
     -ContentType 'application/json' -Body $forecast
 ```
 
@@ -160,11 +167,11 @@ Training downloads missing source files, preloads district climate history, and 
 
 The exploration features use the existing processed APY file and the existing models. To regenerate only the dashboard's supplemental observations, use `python -m backend.companion` with the raw APY and SHC files already present. Run `python -m backend.market` to refresh the mandi aggregates from the public CSV. The provider's raw extract is roughly 800 MB and the repository includes the compact aggregation.
 
-Use `python run.py --rebuild` to rebuild and serve the production dashboard after editing frontend code. For hot reload, use `python -m uvicorn backend.main:app --port 8000` in one terminal, then run `npm --prefix frontend ci` and `npm --prefix frontend run dev` in a second terminal. [Open the Vite development dashboard](http://127.0.0.1:5173).
+Use `python run.py --rebuild` to rebuild and serve the production dashboard after editing frontend code. For hot reload, use `python -m uvicorn backend.main:app --port 8000` in one terminal, then run `npm --prefix frontend ci` and `npm --prefix frontend run dev` in a second terminal. Open `http://127.0.0.1:5173` for the Vite development dashboard.
 
 ### Verification
 
-The production planner scored **92/100 for mobile performance** and **100/100 for accessibility** in Lighthouse on 8 December 2026. The browser walkthrough covered keyboard map controls, live weather, the simulator, saved reports, shared comparisons, Hindi layout and PDF export. The 15 Python tests cover the model and data pipeline as well as the district endpoints and their missing-data behavior.
+The production planner scored **92/100 for mobile performance** and **100/100 for accessibility** in Lighthouse on 8 December 2026. The browser walkthrough covered keyboard map controls, live weather, the simulator, saved reports, shared comparisons, Hindi layout and PDF export. The Python tests cover the model, data pipeline, district endpoints, and startup with and without a frontend build.
 
 ### Host the built application
 
@@ -175,13 +182,13 @@ npm --prefix frontend run build
 python run.py --host 0.0.0.0 --port 8000
 ```
 
-Use a Python-capable host with the model bundle and a writable `data/processed` directory for the SQLite cache. Point the hosting service's health probe at `/health`. Serve the public dashboard over HTTPS for browser geolocation. The GitHub Pages link serves the earlier static demo from `docs/`.
+The district dashboard needs a Python-capable host with the model bundle and a writable `data/processed` directory for the SQLite cache. Point the hosting service's health probe at `/health` and serve the dashboard over HTTPS for browser geolocation. GitHub Pages hosts static HTML, CSS, and JavaScript. [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
 
 | Setting | Effect |
 | --- | --- |
 | `AGRISENSE_OFFLINE=1` | Use the local climate cache and skip public weather, current-year rainfall and satellite requests. |
 | `AGRISENSE_ALLOWED_ORIGINS` | Comma-separated allowlist for separate frontend origins. Defaults to the local Vite origins. |
-| `--host`, `--port` | Change the launcher bind address or port. Defaults are `127.0.0.1` and `8000`. |
+| `--host`, `--port` | Set the bind address or require a fixed port. The launcher defaults to `127.0.0.1` and prefers port `8000`. |
 | `--rebuild` | Rebuild the frontend before serving. |
 
 ## Screenshots

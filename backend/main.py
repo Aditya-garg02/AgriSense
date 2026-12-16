@@ -8,7 +8,7 @@ from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.cache import ExpiringCache
@@ -147,8 +147,22 @@ def create_app(engine=None, *, today=india_today, frontend=None):
 
     register_insights(api, get_profile, service, today)
     build = ROOT / "frontend" / "dist" if frontend is None else frontend
-    if build.is_dir():
+    if (build / "index.html").is_file():
         api.mount("/", StaticFiles(directory=build, html=True), name="frontend")
+    else:
+        @api.get("/", include_in_schema=False, response_class=HTMLResponse, status_code=503)
+        def dashboard_setup():
+            return """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriSense dashboard setup</title>
+<main>
+  <h1>Build the AgriSense dashboard</h1>
+  <p>Run <code>python run.py</code> from the project folder to build the dashboard and start the server.</p>
+  <p><a href="docs">Open the API documentation</a></p>
+</main>
+</html>"""
     return api
 
 

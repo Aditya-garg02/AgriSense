@@ -19,12 +19,14 @@ button{font:inherit;cursor:pointer}
 .tg{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:99px;padding:6px 14px}
 .hero h1{font-size:clamp(30px,6vw,52px);font-weight:800;margin:34px 0 8px;max-width:640px;line-height:1.1}
 .hero p{max-width:540px;opacity:.92;margin:0}
+.hero .setup-link{display:inline-block;margin-top:10px;color:inherit;font-weight:600;text-underline-offset:3px}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.stats span{background:rgba(255,255,255,.18);padding:5px 12px;border-radius:99px;font-size:13px}
 main{margin-top:-60px;padding:0 16px 40px}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
 .tab{flex:1;padding:13px;border:0;border-radius:14px;background:var(--card);color:var(--mute);font-weight:600;box-shadow:var(--sh)}
 .tab.on{background:var(--g);color:#fff}
 .card{background:var(--card);border-radius:20px;padding:24px;box-shadow:var(--sh);margin-bottom:18px}
+.card[hidden]{display:none}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:26px}@media(max-width:780px){.grid{grid-template-columns:1fr}}
 label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 5px}
 select,input[type=text],input[type=number]{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:inherit}
@@ -49,8 +51,9 @@ footer{text-align:center;color:var(--mute);font-size:12px;padding-bottom:26px}
 <div class="ld" id="ld">🌱 Loading ML models in your browser…</div>
 <header class="hero"><div class="wrap">
   <nav><span>🌾 AgriSense</span><button class="tg" id="tg">🌙 Dark</button></nav>
-  <h1>Smarter farming decisions, powered by ML</h1>
-  <p>Get a crop recommendation for your soil and climate, or predict yield for any district in India. Runs fully in your browser.</p>
+  <h1>AgriSense browser demo</h1>
+  <p>Try crop recommendations and yield forecasts with the original AgriSense models running in your browser.</p>
+  <a class="setup-link" href="https://github.com/Aditya-garg02/AgriSense#quick-start">Set up the district dashboard</a>
   <div class="stats"><span>🌳 Random Forest</span><span>🌱 22 crops</span><span>📍 692 districts</span><span>⚡ No server</span></div>
 </div></header>
 

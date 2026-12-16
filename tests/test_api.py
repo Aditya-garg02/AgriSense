@@ -14,6 +14,22 @@ def client():
         yield api
 
 
+def test_dashboard_root_with_and_without_a_frontend_build(client, tmp_path):
+    engine = client.app.state.engine
+    with TestClient(create_app(engine, frontend=tmp_path)) as api:
+        response = api.get("/")
+        assert response.status_code == 503
+        assert response.headers["content-type"].startswith("text/html")
+        assert "python run.py" in response.text
+        assert api.get("/health").json()["model_ready"] is True
+
+    (tmp_path / "index.html").write_text("<h1>AgriSense frontend</h1>", encoding="utf-8")
+    with TestClient(create_app(engine, frontend=tmp_path)) as api:
+        response = api.get("/")
+        assert response.status_code == 200
+        assert "AgriSense frontend" in response.text
+
+
 def test_health_location_lists_and_profile(client):
     assert client.get("/health").json()["model_ready"] is True
     assert "Punjab" in client.get("/api/states").json()["states"]
