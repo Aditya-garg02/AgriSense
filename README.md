@@ -4,9 +4,9 @@
 
 AgriSense combines crop records from DES and UPAg, NASA POWER climate normals, Soil Health Card surveys and FAO EcoCrop suitability ranges. Choose a state and district to plan a crop. Add hectares to estimate yield and total production.
 
-**Try it online.** The browser demo runs the original crop recommendation and yield models directly on GitHub Pages. [Open the browser demo](https://aditya-garg02.github.io/AgriSense/)
+**Public dashboard.** Plan crops and explore district maps, live weather, comparisons, and what-if scenarios. [Open AgriSense](https://aditya-garg02.github.io/AgriSense/)
 
-**Run the district dashboard.** District maps, live weather, comparisons, and what-if scenarios use the FastAPI app. Follow the [local setup](#quick-start) to run it on your computer.
+**Run it locally.** Use the same dashboard and FastAPI backend on your computer. [Local setup](#quick-start)
 
 [Quick start](#quick-start) · [Architecture](#architecture) · [API](#api) · [Model validation](#model-validation) · [District data](#district-dashboard-data) · [Training and deployment](#training-and-deployment) · [Screenshots](#screenshots)
 
@@ -73,7 +73,7 @@ flowchart LR
 - `ml` implements data joins, feature construction, model fitting and inference. `models/agrisense` contains the model bundle, evaluation metrics and [model card](models/agrisense/MODEL_CARD.md).
 - `backend` exposes the API and serves the production frontend. `frontend` contains the React, Tailwind, Framer Motion and Recharts app.
 - `tests` covers source cleaning, lag timing, climate conversion, API validation and real-model sanity checks. `notebooks/validation.ipynb` reads the saved evaluation.
-- To revisit the original Tkinter app, run `python train_models.py` followed by `python gui.py`. GitHub Pages serves the original browser demo from `docs/`.
+- To revisit the original Tkinter app, run `python train_models.py` followed by `python gui.py`. The original browser demo is also available in the repository. [Browser demo source](docs/index.html)
 
 ## API
 
