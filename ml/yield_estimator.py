@@ -4,9 +4,7 @@ from dataclasses import dataclass
 from math import ceil
 
 import numpy as np
-import optuna
 import pandas as pd
-from catboost import CatBoostRegressor, Pool
 from lightgbm import LGBMRegressor
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
@@ -41,6 +39,8 @@ def _specification(name, trial, jobs):
             learning_rate=trial.suggest_float("learning_rate", 0.045, 0.12, log=True),
             colsample_bytree=0.9, verbosity=-1, n_jobs=jobs, random_state=42,
         )
+    from catboost import CatBoostRegressor
+
     return CatBoostRegressor(
         iterations=trial.suggest_int("iterations", 180, 420, step=40),
         depth=trial.suggest_int("depth", 5, 7),
@@ -112,6 +112,8 @@ class YieldEstimator:
         if self.name == "LightGBM":
             values = self.estimator.predict(matrix, pred_contrib=True, num_threads=self.threads)[0, :-1]
         elif self.name == "CatBoost":
+            from catboost import Pool
+
             values = self.estimator.get_feature_importance(
                 Pool(matrix, cat_features=YIELD_CATEGORICAL), type="ShapValues", thread_count=self.threads,
             )[0, :-1]
@@ -160,6 +162,8 @@ def calibrate(estimator, frame):
 
 
 def train_yield(frame, release_frame, validation_year, calibration_start, test_start, trials, jobs):
+    import optuna
+
     comparison_train = frame[frame["year"].lt(validation_year)]
     validation = frame[frame["year"].eq(validation_year)]
     calibration = frame[frame["year"].between(calibration_start, test_start - 1)]

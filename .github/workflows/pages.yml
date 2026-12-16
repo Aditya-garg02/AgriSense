@@ -1,0 +1,75 @@
+name: Publish AgriSense dashboard
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: agrisense-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && vars.AGRISENSE_API_ORIGIN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+      - id: pages
+        uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Verify the model API is reachable
+        env:
+          API_ORIGIN: ${{ vars.AGRISENSE_API_ORIGIN }}
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
+        run: |
+          node --input-type=module <<'NODE'
+          const target = new URL(process.env.API_ORIGIN)
+          if (target.protocol !== 'https:' || target.username || target.password || target.pathname !== '/' || target.search || target.hash) {
+            throw new Error('AGRISENSE_API_ORIGIN must be a public HTTPS origin, without a path or credentials.')
+          }
+          const origin = process.env.PAGES_ORIGIN
+          const response = await fetch(new URL('/health', target), {
+            headers: { Origin: origin },
+            signal: AbortSignal.timeout(90_000),
+          })
+          if (!response.ok || !(await response.json()).model_ready || response.headers.get('access-control-allow-origin') !== origin) {
+            throw new Error('The model API must be healthy and allow requests from the Pages origin.')
+          }
+          const spec = await fetch(new URL('/openapi.json', target), { signal: AbortSignal.timeout(20_000) })
+          const paths = spec.ok ? (await spec.json()).paths : {}
+          if (!paths?.['/api/map/catalog']?.get || !paths?.['/api/insights/simulate']?.post) {
+            throw new Error('Deploy the current AgriSense API with district insights before publishing the dashboard.')
+          }
+          NODE
+      - name: Build the district dashboard
+        working-directory: frontend
+        env:
+          VITE_API_ORIGIN: ${{ vars.AGRISENSE_API_ORIGIN }}
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          npm ci
+          npm run build -- --base="${PAGES_BASE_PATH}/"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

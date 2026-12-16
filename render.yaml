@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: agrisense-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: AGRISENSE_ALLOWED_ORIGINS
+        value: https://aditya-garg02.github.io
