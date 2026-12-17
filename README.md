@@ -186,7 +186,7 @@ The district dashboard needs a Python-capable host with the model bundle and a w
 
 ### Publish the district dashboard on GitHub Pages
 
-The Pages workflow builds the React dashboard in `frontend/`. Its published build sends prediction, map, weather, and comparison requests to the same FastAPI API used by the local dashboard.
+The Pages workflow builds the React dashboard in `frontend/`. Its published build sends prediction, map, weather, and comparison requests to the same FastAPI API used by the local dashboard. If FastAPI cannot retrieve the forecast, the weather card requests it directly from Open-Meteo using the district's public centroid.
 
 1. Deploy the Docker application to a Python-capable host. The [Render blueprint](render.yaml) configures a free web service for this GitHub repository and allows requests from `https://aditya-garg02.github.io`. [Open the Render deployment](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FAditya-garg02%2FAgriSense)
 2. Once the deployed service reports `model_ready: true` at `/health`, set the GitHub Actions repository variable `AGRISENSE_API_ORIGIN` to its HTTPS origin. If you use another host, set `AGRISENSE_ALLOWED_ORIGINS` on FastAPI to the origin of your Pages site.

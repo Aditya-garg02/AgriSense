@@ -2,6 +2,7 @@
 
 import calendar
 import json
+import logging
 import math
 import statistics
 from collections import defaultdict
@@ -10,6 +11,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from ml.climate import SEASONS, cell_for
+
+logger = logging.getLogger(__name__)
 
 WEATHER_URL = "https://open-meteo.com/en/docs"
 POWER_URL = "https://power.larc.nasa.gov/docs/services/api/temporal/daily/"
@@ -49,19 +52,23 @@ def weather(district, online):
         })["daily"]
         days = [{"date": day, **{target: data[field][index] for field, target in FORECAST_FIELDS.items()}}
                 for index, day in enumerate(data["time"][:7])]
-        rain = next((day for day in days if finite(day["rain_mm"], 15, 2000)), None)
-        hot = next((day for day in days if finite(day["maximum_c"], 38, 70)), None)
-        if rain:
-            advice = {"code": "delay_before_rain", "date": rain["date"], "value": rain["rain_mm"]}
-        elif hot:
-            advice = {"code": "heat_check", "date": hot["date"], "value": hot["maximum_c"]}
-        elif not any(day["rain_mm"] is None for day in days):
-            advice = {"code": "check_field_moisture"}
-        else:
-            advice = None
-        return {**output, "days": days, "advice": advice}
-    except (OSError, ValueError, KeyError, TypeError, IndexError):
-        return output
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        logger.warning("Open-Meteo forecast request failed: %s", error)
+        days = []
+    if not days:
+        return {**output, "retry_in_browser": True}
+
+    rain = next((day for day in days if finite(day["rain_mm"], 15, 2000)), None)
+    hot = next((day for day in days if finite(day["maximum_c"], 38, 70)), None)
+    if rain:
+        advice = {"code": "delay_before_rain", "date": rain["date"], "value": rain["rain_mm"]}
+    elif hot:
+        advice = {"code": "heat_check", "date": hot["date"], "value": hot["maximum_c"]}
+    elif not any(day["rain_mm"] is None for day in days):
+        advice = {"code": "check_field_moisture"}
+    else:
+        advice = None
+    return {**output, "days": days, "advice": advice}
 
 
 def rainfall_anomaly(series, daily, year, last_complete_month):

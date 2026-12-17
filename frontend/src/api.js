@@ -4,7 +4,8 @@ const apiOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '')
 export const emptyForm = { state: '', district: '', districtName: '', area: '', crop: '', season: '', overrides: {} }
 
 export async function request(path, { body, signal } = {}) {
-  const response = await fetch(`${apiOrigin}${path}`, {
+  const url = path.startsWith('https://') ? path : `${apiOrigin}${path}`
+  const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,

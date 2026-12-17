@@ -10,6 +10,13 @@ const WeatherNormals = lazy(() => import('./InsightCharts').then((charts) => ({ 
 const Sparkline = lazy(() => import('./InsightCharts').then((charts) => ({ default: charts.Sparkline })))
 const gaugeArc = 'M 7,54 A 43,43 0 0 1 93,54'
 const bandColors = ['#bf9469', '#9cba77', '#8ca5c5']
+const forecastFields = {
+  weather_code: 'code',
+  temperature_2m_min: 'minimum_c',
+  temperature_2m_max: 'maximum_c',
+  precipitation_sum: 'rain_mm',
+  precipitation_probability_max: 'rain_probability',
+}
 
 function Panel({ title, icon: Icon, className = '', id, children }) {
   return <Reveal id={id} className={`surface insight-card ${className}`} order={title.length}>
@@ -58,15 +65,39 @@ function Climate({ result, i18n }) {
   </Panel>
 }
 
-function Weather({ result, i18n }) {
+function browserForecast(daily, source) {
+  const days = (daily?.time ?? []).slice(0, 7).map((date, index) => ({
+    date,
+    ...Object.fromEntries(Object.entries(forecastFields).map(([field, key]) => [key, daily[field]?.[index] ?? null])),
+  }))
+  const rain = days.find((day) => day.rain_mm >= 15 && day.rain_mm <= 2000)
+  const hot = days.find((day) => day.maximum_c >= 38 && day.maximum_c <= 70)
+  let advice = null
+  if (rain) {
+    advice = { code: 'delay_before_rain', date: rain.date }
+  } else if (hot) {
+    advice = { code: 'heat_check', date: hot.date }
+  } else if (days.length && days.every((day) => day.rain_mm !== null)) {
+    advice = { code: 'check_field_moisture' }
+  }
+  return { ...source, days, advice }
+}
+
+function Weather({ result, location, i18n }) {
   const { t, number, month } = i18n
-  const data = result.data
+  const { latitude, longitude } = location
+  const fallbackUrl = result.data?.retry_in_browser && Number.isFinite(latitude) && Number.isFinite(longitude)
+    ? withQuery('https://api.open-meteo.com/v1/forecast', {
+      latitude, longitude, daily: Object.keys(forecastFields).join(','), forecast_days: 7, timezone: 'Asia/Kolkata',
+    }) : null
+  const fallback = useEndpoint(fallbackUrl)
+  const data = fallback.data?.daily ? browserForecast(fallback.data.daily, result.data) : result.data
   function dayLabel(date) {
     const [, m, day] = date.split('-')
     return `${Number(day)} ${month(Number(m))}`
   }
   return <Panel title={t('weather')} icon={Sun} className="insight-wide">
-    {result.loading ? <Pending i18n={i18n} /> : !data?.days.length ? <Empty i18n={i18n} /> : <>
+    {result.loading || fallback.loading ? <Pending i18n={i18n} /> : !data?.days.length ? <Empty i18n={i18n} /> : <>
       <div className="forecast-days">
         {data.days.map((day) => {
           const [Icon, label] = day.code === 0 ? [Sun, 'conditionsClear'] : day.code >= 51 ? [CloudRain, 'conditionsRainy']
@@ -324,7 +355,7 @@ export default function DistrictInsights({ profile, options, initialCrop, form, 
     </div>
     <div className="insight-grid">
       <Climate result={climate} i18n={i18n} />
-      <Weather result={weather} i18n={i18n} />
+      <Weather result={weather} location={location} i18n={i18n} />
       <Calendar result={calendar} i18n={i18n} />
       <Risk result={risk} i18n={i18n} />
       <Soil result={soil} i18n={i18n} />

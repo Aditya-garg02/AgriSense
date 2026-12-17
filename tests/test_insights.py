@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import public_data
 from backend.main import create_app
 from backend.public_data import rainfall_anomaly
 from ml.inference import Engine
@@ -51,6 +52,7 @@ def test_climate_soil_weather_and_risk_degrade_without_network(client):
     assert climate["season_months"] == [10, 11, 12, 1, 2, 3]
     weather = client.get("/api/insights/weather", params=LUDHIANA).json()
     assert weather["days"] == [] and weather["advice"] is None
+    assert not weather.get("retry_in_browser")
     soil = client.get("/api/insights/soil", params={**LUDHIANA, "crop": "wheat"}).json()
     assert {item["field"] for item in soil["metrics"]} == {"n", "p", "k", "ph", "organic_carbon"}
     assert next(item for item in soil["metrics"] if item["field"] == "organic_carbon")["value"] > 0
@@ -61,6 +63,17 @@ def test_climate_soil_weather_and_risk_degrade_without_network(client):
     assert "anomaly_unavailable" in risk["reasons"]
     ndvi = client.get("/api/insights/ndvi", params=LUDHIANA).json()
     assert ndvi["points"] == []
+
+
+def test_weather_allows_browser_retry_when_provider_fails(client, monkeypatch):
+    district = client.app.state.engine.district_for("Punjab", "Ludhiana")
+
+    def unavailable(*args, **kwargs):
+        raise TimeoutError("Provider unavailable")
+
+    monkeypatch.setattr(public_data, "read_json", unavailable)
+    forecast = public_data.weather(district, online=True)
+    assert forecast["days"] == [] and forecast["retry_in_browser"] is True
 
 
 def test_calendar_rotation_and_similar_districts(client):
